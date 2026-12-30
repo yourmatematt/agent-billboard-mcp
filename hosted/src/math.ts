@@ -43,6 +43,24 @@ export function lamportsToSol(lamports: bigint): string {
   return `${whole}.${fracStr}`;
 }
 
+const DISPLAY_MILLI_LAMPORTS = 1_000_000n;
+
+function formatMilliSol(milli: bigint): string {
+  const whole = milli / 1000n;
+  const frac = milli % 1000n;
+  if (frac === 0n) return whole.toString();
+  return `${whole}.${frac.toString().padStart(3, '0').replace(/0+$/, '')}`;
+}
+
+/** Display SOL to thousandths. `up` never shows less than the exact amount. */
+export function displaySol(lamports: bigint, round: 'nearest' | 'up' = 'nearest'): string {
+  const milli =
+    round === 'up'
+      ? (lamports + DISPLAY_MILLI_LAMPORTS - 1n) / DISPLAY_MILLI_LAMPORTS
+      : (lamports + DISPLAY_MILLI_LAMPORTS / 2n) / DISPLAY_MILLI_LAMPORTS;
+  return formatMilliSol(milli);
+}
+
 export function solToLamports(sol: string): bigint {
   const match = sol.match(SOL_STRING);
   if (!match) {

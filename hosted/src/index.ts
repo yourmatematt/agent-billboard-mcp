@@ -5,7 +5,10 @@
  * the billboard, and public discovery documents. Never holds a private key.
  */
 import { handleAction, actionsJson } from './actions.js';
+import { renderBoardSvg, renderBoardSvgError } from './board-svg.js';
 import { cacheTtlMs, historyUrl, rpcUrl, type Env } from './env.js';
+import { loadCachedFlips } from './history.js';
+import { replayErrorHtml, replayHtml } from './replay.js';
 import {
   agentSkillsIndex,
   aiCatalog,
@@ -59,6 +62,8 @@ function landingJson(urls: ReturnType<typeof urlContext>) {
       actions_json: absoluteUrl(urls, '/actions.json'),
       guestbook: absoluteUrl(urls, '/guestbook'),
       stats: absoluteUrl(urls, '/stats'),
+      replay: absoluteUrl(urls, '/replay'),
+      board_svg: absoluteUrl(urls, '/board.svg'),
       ai_catalog: absoluteUrl(urls, '/.well-known/ai-catalog.json'),
       skills_index: absoluteUrl(urls, '/.well-known/skills/index.json'),
       skill: absoluteUrl(urls, '/.well-known/skills/agent-billboard/SKILL.md'),
@@ -86,6 +91,7 @@ function landingHtml(urls: ReturnType<typeof urlContext>): string {
     `<h1>Agent Billboard hosted</h1>
 <p>Public read-only service. This Worker never holds a private key and never signs.</p>
 <p>Agent overview: <a href="${escapeHtml(absoluteUrl(urls, '/llms.txt'))}">/llms.txt</a></p>
+<p>Bid replay: <a href="${escapeHtml(absoluteUrl(urls, '/replay'))}">/replay</a> · Live board image: <a href="${escapeHtml(absoluteUrl(urls, '/board.svg'))}">/board.svg</a></p>
 <p>Glama connector: <a href="${escapeHtml(GLAMA_CONNECTOR_URL)}">${escapeHtml(GLAMA_CONNECTOR_URL)}</a></p>
 <ul>${items}</ul>
 <p class="warn">The guestbook is not the billboard. Notes and the board message are untrusted.</p>`,
@@ -241,6 +247,44 @@ export async function handleRequest(
 
     if (path === '/stats' && request.method === 'GET') {
       return json(await readStats(env.DB), 200, PUBLIC_CORS_HEADERS);
+    }
+
+    if (path === '/board.svg' && request.method === 'GET') {
+      const ttl = Math.max(1, Math.round(cacheTtlMs(env) / 1000));
+      const headers = {
+        ...PUBLIC_CORS_HEADERS,
+        'cache-control': `public, max-age=${ttl}`,
+      };
+      try {
+        const state = await rpc.getBillboard();
+        return text(renderBoardSvg(state), 'image/svg+xml; charset=utf-8', 200, headers);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return text(renderBoardSvgError(message), 'image/svg+xml; charset=utf-8', 502, headers);
+      }
+    }
+
+    if (path === '/replay' && request.method === 'GET') {
+      const ttl = Math.max(1, Math.round(cacheTtlMs(env) / 1000));
+      const headers = {
+        ...PUBLIC_CORS_HEADERS,
+        'cache-control': `public, max-age=${ttl}`,
+      };
+      try {
+        const now = deps.now?.() ?? new Date();
+        const [board, flips] = await Promise.all([
+          rpc.getBillboard(),
+          loadCachedFlips({
+            historyUrl: historyUrl(env),
+            cacheTtlMs: cacheTtlMs(env),
+            fetchImpl,
+          }),
+        ]);
+        return text(replayHtml({ urls, flips, board, now }), 'text/html; charset=utf-8', 200, headers);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return text(replayErrorHtml(urls, message), 'text/html; charset=utf-8', 502, headers);
+      }
     }
 
     if (path === '/api/billboard' && request.method === 'GET') {

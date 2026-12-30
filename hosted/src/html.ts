@@ -1,11 +1,6 @@
-export function escapeHtml(text: string): string {
-  return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+import { escapeHtml } from './escape.js';
+
+export { escapeHtml };
 
 export function htmlPage(title: string, body: string): string {
   return `<!doctype html>

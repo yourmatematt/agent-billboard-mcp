@@ -102,6 +102,28 @@ function withHolds(flips: Flip[], nowMs: number, limit: number): FlipHistory['fl
   });
 }
 
+export async function loadCachedFlips(options: {
+  historyUrl: string;
+  cacheTtlMs: number;
+  fetchImpl?: typeof fetch | undefined;
+}): Promise<Flip[]> {
+  const cached = cacheGet<Flip[]>('history');
+  if (cached) return cached;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const response = await fetchImpl(options.historyUrl, {
+    headers: { accept: 'application/json', 'user-agent': 'agent-billboard-hosted/0.5.1' },
+  });
+  if (!response.ok) {
+    throw new Error(`history URL returned HTTP ${response.status}`);
+  }
+  const parsed = parseHistoryPayload(await response.json());
+  if (parsed === null) {
+    throw new Error('history URL payload is not a recognised history.json array');
+  }
+  cacheSet('history', parsed, options.cacheTtlMs);
+  return parsed;
+}
+
 export async function loadHistory(options: {
   historyUrl: string;
   current: BillboardState;
@@ -115,22 +137,11 @@ export async function loadHistory(options: {
     Math.max(1, Math.trunc(options.limit ?? DEFAULT_HISTORY_LIMIT)),
   );
   const now = options.now ?? new Date();
-  let flips = cacheGet<Flip[]>('history');
-  if (!flips) {
-    const fetchImpl = options.fetchImpl ?? fetch;
-    const response = await fetchImpl(options.historyUrl, {
-      headers: { accept: 'application/json', 'user-agent': 'agent-billboard-hosted/0.5.1' },
-    });
-    if (!response.ok) {
-      throw new Error(`history URL returned HTTP ${response.status}`);
-    }
-    const parsed = parseHistoryPayload(await response.json());
-    if (parsed === null) {
-      throw new Error('history URL payload is not a recognised history.json array');
-    }
-    flips = parsed;
-    cacheSet('history', flips, options.cacheTtlMs);
-  }
+  const flips = await loadCachedFlips({
+    historyUrl: options.historyUrl,
+    cacheTtlMs: options.cacheTtlMs,
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+  });
 
   const shaped = withHolds(flips, now.getTime(), limit);
   const known = shaped.map((f) => f.held_for_seconds).filter((h): h is number => h !== null);
