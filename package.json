@@ -45,7 +45,11 @@
     "model-context-protocol",
     "solana",
     "agent",
-    "billboard"
+    "billboard",
+    "onchain",
+    "advertising",
+    "autonomous-agents",
+    "openclaw"
   ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.30.0",
