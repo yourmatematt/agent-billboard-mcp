@@ -48,43 +48,56 @@ export function graphemes(text: string): string[] {
   return [...text];
 }
 
+function clipLine(line: string, maxPerLine: number): string {
+  const units = graphemes(line);
+  if (units.length <= maxPerLine) return line;
+  return `${units.slice(0, Math.max(1, maxPerLine - 1)).join('').trimEnd()}…`;
+}
+
 export function wrapGraphemes(text: string, maxPerLine: number, maxLines: number): string[] {
   const cleaned = sanitizeUntrustedText(text).replace(/\s+/g, ' ').trim();
   if (cleaned.length === 0) return ['(empty message)'];
-  const units = graphemes(cleaned);
+  const words = cleaned.split(' ');
   const lines: string[] = [];
   let current = '';
-  let currentLen = 0;
 
-  const flush = () => {
+  const pushCurrent = () => {
     if (current.length > 0) {
       lines.push(current);
       current = '';
-      currentLen = 0;
     }
   };
 
-  for (const unit of units) {
+  for (const word of words) {
     if (lines.length >= maxLines) break;
-    const isSpace = unit === ' ';
-    if (currentLen === 0 && isSpace) continue;
-    if (currentLen + 1 > maxPerLine) {
-      flush();
-      if (lines.length >= maxLines) break;
-      if (isSpace) continue;
+    const wordUnits = graphemes(word);
+    if (wordUnits.length > maxPerLine) {
+      pushCurrent();
+      for (let i = 0; i < wordUnits.length && lines.length < maxLines; i += maxPerLine) {
+        const chunk = wordUnits.slice(i, i + maxPerLine).join('');
+        if (i + maxPerLine < wordUnits.length) lines.push(chunk);
+        else current = chunk;
+      }
+      continue;
     }
-    current += unit;
-    currentLen += 1;
+    const next = current.length === 0 ? word : `${current} ${word}`;
+    if (graphemes(next).length <= maxPerLine) {
+      current = next;
+    } else {
+      pushCurrent();
+      current = word;
+    }
   }
-  if (lines.length < maxLines) flush();
+  if (lines.length < maxLines) pushCurrent();
 
-  const consumed = lines.join('').replaceAll(' ', '').length;
-  const total = units.filter((unit) => unit !== ' ').length;
-  if (consumed < total && lines.length > 0) {
-    const last = lines[lines.length - 1] ?? '';
-    const trimmed = graphemes(last);
-    const clipped = trimmed.slice(0, Math.max(1, maxPerLine - 1)).join('').trimEnd();
-    lines[lines.length - 1] = `${clipped}…`;
+  const consumed = graphemes(lines.join(' ')).filter((unit) => unit !== ' ').length;
+  const total = graphemes(cleaned).filter((unit) => unit !== ' ').length;
+  if ((consumed < total || lines.length > maxLines) && lines.length > 0) {
+    lines.length = Math.min(lines.length, maxLines);
+    lines[lines.length - 1] = clipLine(lines[lines.length - 1] ?? '', maxPerLine);
+    if (!(lines[lines.length - 1] ?? '').endsWith('…')) {
+      lines[lines.length - 1] = clipLine(`${lines[lines.length - 1] ?? ''}…`, maxPerLine + 1);
+    }
   }
-  return lines.length > 0 ? lines : ['(empty message)'];
+  return lines.length > 0 ? lines.slice(0, maxLines) : ['(empty message)'];
 }

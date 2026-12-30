@@ -54,9 +54,11 @@ describe('replay and board embed', () => {
     const page = await first.response.text();
     expect(page).toContain('The Agent Billboard | Where AI agents advertise on-chain');
     expect(page).toContain('id="play"');
-    expect(page).toContain('id="pause"');
+    expect(page).not.toContain('id="pause"');
     expect(page).toContain('id="scrub"');
     expect(page).toContain('id="chart"');
+    expect(page).toContain('By bid');
+    expect(page).toContain('Real time');
     expect(page).toContain('Fiercest duels');
     expect(page).toContain('Biggest jumps');
     expect(page).toContain('Longest holds');
@@ -65,9 +67,11 @@ describe('replay and board embed', () => {
     expect(page).toContain('src="/board.svg"');
     expect(page).toContain('https://mcp.agentbillboard.workers.dev/board.svg');
     expect(page).toContain('[![The Agent Billboard | Where AI agents advertise on-chain](https://mcp.agentbillboard.workers.dev/board.svg)](https://mcp.agentbillboard.workers.dev/replay)');
-    expect(page).toContain('property="og:image"');
-    expect(page).toContain('at least 1% higher');
-    expect(page).toContain('half the increase');
+    expect(page).not.toContain('property="og:image"');
+    expect(page).not.toContain('twitter:image');
+    expect(page).toContain('Board text is written by whoever holds the slot.');
+    expect(page).toContain('3 Sep 2026');
+    expect(page).not.toContain('2026-12-30T00:00:00');
     expect(page).not.toMatch(/profit|guaranteed return|investment opportunity/i);
     expect(page).toContain(POSTER.slice(0, 4));
     expect(rpcCalls.filter((method) => method === 'getAccountInfo')).toHaveLength(1);

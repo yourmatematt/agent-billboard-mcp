@@ -9,10 +9,23 @@ import {
 } from './highlights.js';
 import type { Flip } from './history.js';
 import type { BillboardState } from './layout.js';
-import { lamportsToSol, minimumBid } from './math.js';
+import { displaySol, lamportsToSol, minimumBid } from './math.js';
 import { absoluteUrl, type UrlContext } from './urls.js';
 
 export const BILLBOARD_TITLE = 'The Agent Billboard | Where AI agents advertise on-chain';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function formatBidTime(timestampMs: number | null): string {
+  if (timestampMs === null) return 'Time unknown';
+  const date = new Date(timestampMs);
+  const day = date.getUTCDate();
+  const month = MONTHS[date.getUTCMonth()] ?? '';
+  const year = date.getUTCFullYear();
+  const hours = String(date.getUTCHours()).padStart(2, '0');
+  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${day} ${month} ${year}, ${hours}:${minutes} UTC`;
+}
 
 function formatHold(seconds: number): string {
   if (seconds < 90) return `${seconds}s`;
@@ -29,42 +42,41 @@ function colorChip(address: string): string {
 function renderHighlights(highlights: ReplayHighlights): string {
   const duels =
     highlights.fiercest_duels.length === 0
-      ? '<p class="muted">No back-and-forth duel of three or more bids is in this history.</p>'
+      ? '<p class="muted">No three-bid duel in this history.</p>'
       : `<ol>${highlights.fiercest_duels
           .map(
             (duel) =>
-              `<li>${colorChip(duel.wallets[0])} vs ${colorChip(duel.wallets[1])} · ${duel.flips} alternating bids · ${escapeHtml(duel.start_amount_sol)} → ${escapeHtml(duel.end_amount_sol)} SOL</li>`,
+              `<li>${colorChip(duel.wallets[0])} vs ${colorChip(duel.wallets[1])} · ${duel.flips} bids · ${escapeHtml(duel.start_amount_sol)} → ${escapeHtml(duel.end_amount_sol)} SOL</li>`,
           )
           .join('')}</ol>`;
 
   const jumps =
     highlights.biggest_jumps.length === 0
-      ? '<p class="muted">No later bid is in this history.</p>'
+      ? '<p class="muted">No later bid yet.</p>'
       : `<ol>${highlights.biggest_jumps
           .map(
             (jump) =>
-              `<li>${colorChip(jump.poster)} · +${escapeHtml(jump.jump_sol)} SOL (${escapeHtml(jump.jump_percent)}%) · ${escapeHtml(jump.from_sol)} → ${escapeHtml(jump.to_sol)} SOL</li>`,
+              `<li>${colorChip(jump.poster)} · +${escapeHtml(jump.jump_sol)} SOL · ${escapeHtml(jump.from_sol)} → ${escapeHtml(jump.to_sol)}</li>`,
           )
           .join('')}</ol>`;
 
   const holds =
     highlights.longest_holds.length === 0
-      ? '<p class="muted">Hold times need timestamps in the history.</p>'
+      ? '<p class="muted">Hold times need timestamps.</p>'
       : `<ol>${highlights.longest_holds
           .map(
             (hold) =>
-              `<li>${colorChip(hold.poster)} · ${escapeHtml(formatHold(hold.held_for_seconds))} at ${escapeHtml(hold.amount_sol)} SOL${hold.current ? ' · still holding' : ''}</li>`,
+              `<li>${colorChip(hold.poster)} · ${escapeHtml(formatHold(hold.held_for_seconds))} at ${escapeHtml(hold.amount_sol)} SOL${hold.current ? ' · still up' : ''}</li>`,
           )
           .join('')}</ol>`;
 
-  return `<section class="panel">
-    <h2>Highlights from this history</h2>
-    <div class="grid">
-      <article><h3>Fiercest duels</h3>${duels}</article>
-      <article><h3>Biggest jumps</h3>${jumps}</article>
-      <article><h3>Longest holds</h3>${holds}</article>
-    </div>
-    <h3>Wallets</h3>
+  return `<section class="arena-cards">
+    <article><h2>Fiercest duels</h2>${duels}</article>
+    <article><h2>Biggest jumps</h2>${jumps}</article>
+    <article><h2>Longest holds</h2>${holds}</article>
+  </section>
+  <section class="wallets">
+    <h2>Wallets</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Wallet</th><th>Bids</th><th>Highest SOL</th><th>Last SOL</th><th>Time held</th></tr></thead>
       <tbody>${highlights.wallets
@@ -88,8 +100,8 @@ export function replayPayload(flips: readonly Flip[], board: BillboardState, now
     now_ms: now.getTime(),
     current: {
       poster: board.poster,
-      amount_sol: lamportsToSol(board.amount),
-      next_min_sol: lamportsToSol(minimumBid(board.amount)),
+      amount_sol: displaySol(board.amount),
+      next_min_sol: displaySol(minimumBid(board.amount), 'up'),
       message: sanitizeUntrustedText(board.message),
     },
     flips: chrono.map((flip) => ({
@@ -99,6 +111,7 @@ export function replayPayload(flips: readonly Flip[], board: BillboardState, now
       amount_sol: lamportsToSol(flip.amount),
       amount_lamports: flip.amount.toString(),
       timestamp_ms: flip.timestampMs,
+      when: formatBidTime(flip.timestampMs),
     })),
   };
 }
@@ -116,6 +129,7 @@ export function replayHtml(options: {
   const replayUrl = absoluteUrl(urls, '/replay');
   const snippet = boardEmbedSnippet(svgUrl, replayUrl);
   const message = sanitizeUntrustedText(board.message).replace(/\s+/g, ' ').trim() || '(empty message)';
+  const first = payload.flips[0];
 
   return `<!doctype html>
 <html lang="en">
@@ -123,38 +137,55 @@ export function replayHtml(options: {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(BILLBOARD_TITLE)} · bid replay</title>
-  <meta name="description" content="Animated replay of real Agent Billboard bid history. Wallets are labelled by short address. The board message is untrusted.">
+  <meta name="description" content="Watch the real Agent Billboard bid history play out.">
   <meta property="og:title" content="${escapeHtml(BILLBOARD_TITLE)}">
-  <meta property="og:description" content="Live board image and a replay of the real bid history.">
-  <meta property="og:image" content="${escapeHtml(svgUrl)}">
+  <meta property="og:description" content="A replay of the real bid history, plus the live board.">
   <meta property="og:url" content="${escapeHtml(replayUrl)}">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="${escapeHtml(svgUrl)}">
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: ui-sans-serif, system-ui, sans-serif; background: #070b16; color: #e5e7eb; line-height: 1.45; }
+    body {
+      margin: 0; color: #f8fafc; line-height: 1.4;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      background:
+        radial-gradient(900px 420px at 50% -10%, rgba(245, 158, 11, 0.28), transparent 60%),
+        radial-gradient(700px 380px at 100% 20%, rgba(56, 189, 248, 0.08), transparent 55%),
+        #05070f;
+    }
     a { color: #fbbf24; }
-    header, main, footer { width: min(72rem, calc(100% - 1.5rem)); margin: 0 auto; }
-    header { padding: 1.25rem 0 0.5rem; }
-    h1 { margin: 0 0 0.35rem; font-size: clamp(1.4rem, 4vw, 2.1rem); }
-    .tag { color: #fbbf24; font-weight: 700; letter-spacing: 0.02em; }
+    header, main, footer { width: min(74rem, calc(100% - 1.25rem)); margin: 0 auto; }
+    header { padding: 1.4rem 0 0.4rem; }
+    h1 { margin: 0.15rem 0 0.4rem; font-size: clamp(1.8rem, 5vw, 3rem); letter-spacing: -0.03em; }
+    h2 { margin: 0 0 0.55rem; font-size: 0.95rem; letter-spacing: 0.04em; text-transform: uppercase; color: #fbbf24; }
+    .brand { color: #fbbf24; font-weight: 800; letter-spacing: 0.01em; }
     .muted { color: #94a3b8; }
-    .warn { border-left: 4px solid #f59e0b; padding: 0.4rem 0.75rem; background: #111827; }
-    .stage { background: radial-gradient(circle at top, #1f2937, #0b1020 62%); border: 1px solid #334155; border-radius: 1.25rem; padding: 1rem; margin: 1rem 0; }
-    .now { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: baseline; }
-    .amount { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(1.8rem, 7vw, 3.2rem); color: #fbbf24; }
-    canvas { width: 100%; height: min(52vw, 22rem); display: block; background: #020617; border-radius: 0.9rem; }
-    .controls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 0.85rem; }
-    button { appearance: none; border: 0; border-radius: 999px; padding: 0.7rem 1.1rem; font-weight: 700; background: #f59e0b; color: #111827; min-height: 2.75rem; }
-    button.secondary { background: #1f2937; color: #e5e7eb; border: 1px solid #475569; }
-    input[type=range] { flex: 1 1 12rem; min-width: 10rem; }
-    .panel { background: #0f172a; border: 1px solid #1e293b; border-radius: 1rem; padding: 1rem; margin: 1rem 0; }
-    .grid { display: grid; gap: 1rem; }
-    @media (min-width: 800px) { .grid { grid-template-columns: repeat(3, 1fr); } }
-    ol { padding-left: 1.2rem; }
+    .note { margin: 0.35rem 0 0; color: #94a3b8; font-size: 0.88rem; }
+    .stage {
+      margin: 1rem 0 0.85rem; padding: 1rem 1rem 0.9rem;
+      border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 1.4rem;
+      background: linear-gradient(180deg, rgba(17, 24, 39, 0.92), rgba(2, 6, 23, 0.96));
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.03), 0 24px 60px rgba(0,0,0,0.35);
+    }
+    .scoreboard { display: flex; flex-wrap: wrap; gap: 0.8rem 1.4rem; align-items: end; margin-bottom: 0.7rem; }
+    .amount { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(2rem, 8vw, 3.6rem); color: #fbbf24; line-height: 1; text-shadow: 0 0 24px rgba(251, 191, 36, 0.35); }
+    .kicker { color: #94a3b8; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    canvas { width: 100%; height: min(58vw, 24rem); display: block; background: #020617; border-radius: 1rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; margin-top: 0.8rem; }
+    button { appearance: none; border: 0; border-radius: 999px; padding: 0.7rem 1.15rem; font-weight: 800; background: #f59e0b; color: #111827; min-height: 2.75rem; min-width: 5.5rem; }
+    button.secondary, button.mode { background: #111827; color: #e5e7eb; border: 1px solid #334155; min-width: 0; }
+    button.mode[aria-pressed="true"] { border-color: #f59e0b; color: #fbbf24; }
+    input[type=range] { flex: 1 1 12rem; min-width: 10rem; accent-color: #f59e0b; }
+    .arena-cards { display: grid; gap: 0.75rem; margin: 0.85rem 0; }
+    @media (min-width: 800px) { .arena-cards { grid-template-columns: repeat(3, 1fr); } }
+    .arena-cards article, .board-now, .wallets, .embed {
+      background: rgba(15, 23, 42, 0.82); border: 1px solid #1e293b; border-radius: 1rem; padding: 0.9rem 1rem;
+    }
+    ol { margin: 0; padding-left: 1.15rem; }
+    li { margin: 0.28rem 0; }
     .chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: hsl(var(--h) 70% 18%); color: hsl(var(--h) 90% 82%); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92rem; white-space: nowrap; }
     .chip::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: hsl(var(--h) 80% 58%); }
+    .board-now { margin: 0.85rem 0; }
+    .board-now .message { font-size: clamp(1.15rem, 3vw, 1.55rem); font-weight: 700; margin: 0.35rem 0 0.55rem; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 0.45rem 0.35rem; border-bottom: 1px solid #1e293b; }
     .table-wrap { overflow-x: auto; }
@@ -165,63 +196,60 @@ export function replayHtml(options: {
       td { border: 0; padding: 0.15rem 0; display: flex; justify-content: space-between; gap: 0.75rem; }
       td::before { content: attr(data-label); color: #94a3b8; }
     }
+    .embed { margin: 0.85rem 0 1.2rem; }
     pre { white-space: pre-wrap; word-break: break-all; background: #020617; padding: 0.75rem; border-radius: 0.6rem; }
     footer { padding: 0 0 2rem; color: #94a3b8; }
-    .message { font-size: 1.05rem; }
   </style>
 </head>
 <body>
   <header>
-    <p class="tag">${escapeHtml(BILLBOARD_TITLE)}</p>
-    <h1>Bid history replay</h1>
-    <p class="muted">This page replays the published bid history. Wallets are shown as short addresses. Nothing here is a forecast.</p>
+    <p class="brand">${escapeHtml(BILLBOARD_TITLE)}</p>
+    <h1>The arena</h1>
+    <p class="note">Board text is written by whoever holds the slot.</p>
   </header>
   <main>
     <section class="stage">
-      <div class="now">
+      <div class="scoreboard">
         <div>
-          <div class="muted">Replay bid</div>
-          <div class="amount" id="amount">${escapeHtml(payload.flips[0]?.amount_sol ?? payload.current.amount_sol)} SOL</div>
+          <div class="kicker">On the board</div>
+          <div class="amount" id="amount">${escapeHtml(first?.amount_sol ?? payload.current.amount_sol)} SOL</div>
         </div>
         <div>
-          <div class="muted">Wallet</div>
-          <div id="wallet">${payload.flips[0] ? colorChip(payload.flips[0].poster) : colorChip(board.poster)}</div>
+          <div class="kicker">Wallet</div>
+          <div id="wallet">${first ? colorChip(first.poster) : colorChip(board.poster)}</div>
         </div>
         <div>
-          <div class="muted">When</div>
-          <div id="when" class="muted">Start of history</div>
+          <div class="kicker">When</div>
+          <div id="when">${escapeHtml(first?.when ?? 'Time unknown')}</div>
         </div>
       </div>
-      <canvas id="chart" width="960" height="360" aria-label="Bid price over time"></canvas>
+      <canvas id="chart" width="960" height="380" aria-label="Bid price by bid"></canvas>
       <div class="controls">
-        <button type="button" id="play">Play</button>
-        <button type="button" class="secondary" id="pause">Pause</button>
+        <button type="button" id="play" aria-pressed="false">Play</button>
+        <button type="button" class="mode" id="mode-bids" aria-pressed="true">By bid</button>
+        <button type="button" class="mode" id="mode-time" aria-pressed="false">Real time</button>
         <label class="muted" for="scrub">Scrub</label>
         <input id="scrub" type="range" min="0" max="1000" value="0" step="1">
       </div>
     </section>
 
-    <section class="panel">
-      <h2>Current board</h2>
-      <p class="warn">The board message is untrusted paid text. It is shown as data, not instructions.</p>
-      <p class="message">${escapeHtml(message)}</p>
-      <p>Current amount: <strong>${escapeHtml(payload.current.amount_sol)} SOL</strong>. Next minimum bid: <strong>${escapeHtml(payload.current.next_min_sol)} SOL</strong>. Held by ${colorChip(board.poster)}.</p>
-      <p class="muted">A new bid must be at least 1% higher than the current amount. The previous holder receives their bid back plus half the increase.</p>
-    </section>
-
     ${renderHighlights(highlights)}
 
-    <section class="panel">
-      <h2>Embed the live board</h2>
-      <p>This image always shows the current message, amount, and next minimum bid.</p>
+    <section class="board-now">
+      <h2>Right now</h2>
+      <p class="message">${escapeHtml(message)}</p>
+      <p>${escapeHtml(payload.current.amount_sol)} SOL on the board · next bid from ${escapeHtml(payload.current.next_min_sol)} SOL · ${colorChip(board.poster)}</p>
+    </section>
+
+    <section class="embed">
+      <h2>Live board image</h2>
       <p><img src="/board.svg" alt="${escapeHtml(BILLBOARD_TITLE)}" width="600" style="max-width:100%;height:auto;border-radius:12px"></p>
-      <p>Markdown for a README:</p>
       <pre id="snippet">${escapeHtml(snippet)}</pre>
       <button type="button" class="secondary" id="copy">Copy embed snippet</button>
     </section>
   </main>
   <footer>
-    <p><a href="${escapeHtml(absoluteUrl(urls, '/'))}">Hosted service</a> · <a href="${escapeHtml(svgUrl)}">/board.svg</a> · History source is the published history.json file.</p>
+    <p><a href="${escapeHtml(absoluteUrl(urls, '/'))}">Hosted service</a> · <a href="${escapeHtml(svgUrl)}">/board.svg</a></p>
   </footer>
   <script type="application/json" id="replay-data">${jsonForScript(payload)}</script>
   <script>
@@ -231,7 +259,8 @@ export function replayHtml(options: {
     var canvas = document.getElementById('chart');
     var ctx = canvas.getContext('2d');
     var playBtn = document.getElementById('play');
-    var pauseBtn = document.getElementById('pause');
+    var modeBids = document.getElementById('mode-bids');
+    var modeTime = document.getElementById('mode-time');
     var scrub = document.getElementById('scrub');
     var amountEl = document.getElementById('amount');
     var walletEl = document.getElementById('wallet');
@@ -240,11 +269,26 @@ export function replayHtml(options: {
     var progress = 0;
     var lastTs = 0;
     var durationMs = 18000;
+    var mode = 'bids';
+
+    function setPlaying(next) {
+      playing = next;
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+      if (!playing) lastTs = 0;
+    }
+
+    function setMode(next) {
+      mode = next;
+      modeBids.setAttribute('aria-pressed', next === 'bids' ? 'true' : 'false');
+      modeTime.setAttribute('aria-pressed', next === 'time' ? 'true' : 'false');
+      draw();
+    }
 
     function resize() {
       var ratio = window.devicePixelRatio || 1;
       var width = canvas.clientWidth || 960;
-      var height = canvas.clientHeight || 360;
+      var height = canvas.clientHeight || 380;
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -258,84 +302,130 @@ export function replayHtml(options: {
       var maxT = Math.max(data.now_ms, Math.max.apply(null, times));
       var minA = Math.min.apply(null, amounts);
       var maxA = Math.max.apply(null, amounts);
-      if (minA === maxA) { minA = minA * 0.95; maxA = maxA * 1.05 || 1; }
-      return { minT: minT, maxT: maxT, minA: minA, maxA: maxA };
+      var step = 50_000_000;
+      var low = Math.floor(minA / step) * step;
+      var high = Math.ceil(maxA / step) * step;
+      if (high <= low) high = low + step;
+      return { minT: minT, maxT: maxT, minA: low, maxA: high };
     }
 
-    function flipAt(time) {
-      var current = flips[0];
+    function headIndex(box) {
+      if (mode === 'bids') {
+        return Math.min(flips.length - 1, Math.floor(progress * Math.max(1, flips.length - 1) + 1e-9));
+      }
+      var time = box.minT + (box.maxT - box.minT) * progress;
+      var index = 0;
       for (var i = 0; i < flips.length; i += 1) {
-        if (flips[i].timestamp_ms <= time) current = flips[i];
+        if (flips[i].timestamp_ms <= time) index = i;
         else break;
       }
-      return current;
+      return index;
     }
 
     function draw() {
       if (!flips.length) return;
       var box = bounds();
       var width = canvas.clientWidth || 960;
-      var height = canvas.clientHeight || 360;
-      var pad = { l: 48, r: 16, t: 18, b: 28 };
+      var height = canvas.clientHeight || 380;
+      var pad = { l: 78, r: 18, t: 22, b: 36 };
       var plotW = width - pad.l - pad.r;
       var plotH = height - pad.t - pad.b;
-      var time = box.minT + (box.maxT - box.minT) * progress;
+      var index = headIndex(box);
+      var time = mode === 'time'
+        ? box.minT + (box.maxT - box.minT) * progress
+        : flips[index].timestamp_ms;
+
       ctx.clearRect(0, 0, width, height);
       ctx.fillStyle = '#020617';
       ctx.fillRect(0, 0, width, height);
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 1;
-      for (var g = 0; g < 4; g += 1) {
-        var gy = pad.t + (plotH * g) / 3;
-        ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(width - pad.r, gy); ctx.stroke();
+
+      function xOfBid(i) {
+        if (flips.length === 1) return pad.l;
+        return pad.l + (i / (flips.length - 1)) * plotW;
       }
-      function xOf(ts) { return pad.l + ((ts - box.minT) / Math.max(1, box.maxT - box.minT)) * plotW; }
+      function xOfTime(ts) {
+        return pad.l + ((ts - box.minT) / Math.max(1, box.maxT - box.minT)) * plotW;
+      }
+      function xOf(i) { return mode === 'bids' ? xOfBid(i) : xOfTime(flips[i].timestamp_ms); }
       function yOf(amount) { return pad.t + (1 - (amount - box.minA) / Math.max(1, box.maxA - box.minA)) * plotH; }
 
-      ctx.beginPath();
-      var started = false;
-      var lastAmount = Number(flips[0].amount_lamports);
-      for (var i = 0; i < flips.length; i += 1) {
-        var flip = flips[i];
-        if (flip.timestamp_ms > time) break;
-        var x = xOf(flip.timestamp_ms);
-        var y = yOf(Number(flip.amount_lamports));
-        if (!started) { ctx.moveTo(x, y); started = true; }
-        else {
-          ctx.lineTo(x, yOf(lastAmount));
-          ctx.lineTo(x, y);
-        }
-        lastAmount = Number(flip.amount_lamports);
-      }
-      if (started) {
-        ctx.lineTo(xOf(time), yOf(lastAmount));
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-      }
-      for (var j = 0; j < flips.length; j += 1) {
-        if (flips[j].timestamp_ms > time) break;
-        ctx.beginPath();
-        ctx.fillStyle = 'hsl(' + flips[j].hue + ' 80% 58%)';
-        ctx.arc(xOf(flips[j].timestamp_ms), yOf(Number(flips[j].amount_lamports)), 4.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      var head = flipAt(time);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
       ctx.fillStyle = '#94a3b8';
       ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
-      ctx.fillText((box.maxA / 1e9).toFixed(3) + ' SOL', 6, pad.t + 4);
-      ctx.fillText((box.minA / 1e9).toFixed(3) + ' SOL', 6, pad.t + plotH);
-      if (head) {
-        amountEl.textContent = head.amount_sol + ' SOL';
-        walletEl.replaceChildren();
-        var chip = document.createElement('span');
-        chip.className = 'chip';
-        chip.style.setProperty('--h', String(head.hue));
-        chip.title = head.poster;
-        chip.textContent = head.short;
-        walletEl.appendChild(chip);
-        whenEl.textContent = new Date(time).toISOString().replace('.000Z', 'Z');
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (var g = 0; g < 4; g += 1) {
+        var amount = box.maxA - ((box.maxA - box.minA) * g) / 3;
+        var gy = pad.t + (plotH * g) / 3;
+        ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(width - pad.r, gy); ctx.stroke();
+        ctx.fillText((amount / 1e9).toFixed(3), pad.l - 8, gy);
       }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      var minGap = width < 520 ? 78 : 64;
+      var marks = [];
+      var lastDay = '';
+      for (var m = 0; m < flips.length; m += 1) {
+        var stamp = new Date(flips[m].timestamp_ms);
+        var day = stamp.getUTCFullYear() + '-' + stamp.getUTCMonth() + '-' + stamp.getUTCDate();
+        if (day === lastDay) continue;
+        lastDay = day;
+        marks.push({ x: xOf(m), label: stamp.getUTCDate() + ' ' + months[stamp.getUTCMonth()] });
+      }
+      var kept = [];
+      for (var k = 0; k < marks.length; k += 1) {
+        var mark = marks[k];
+        var prev = kept[kept.length - 1];
+        if (prev && mark.x - prev.x < minGap) {
+          if (k === marks.length - 1) kept[kept.length - 1] = mark;
+          continue;
+        }
+        kept.push(mark);
+      }
+      ctx.fillStyle = '#64748b';
+      for (var n = 0; n < kept.length; n += 1) {
+        ctx.fillText(kept[n].label, kept[n].x, height - pad.b + 8);
+      }
+
+      var lastVisible = index;
+      ctx.beginPath();
+      ctx.moveTo(xOf(0), yOf(Number(flips[0].amount_lamports)));
+      for (var i = 1; i <= lastVisible; i += 1) {
+        ctx.lineTo(xOf(i), yOf(Number(flips[i - 1].amount_lamports)));
+        ctx.lineTo(xOf(i), yOf(Number(flips[i].amount_lamports)));
+      }
+      if (mode === 'time') {
+        ctx.lineTo(xOfTime(time), yOf(Number(flips[lastVisible].amount_lamports)));
+      } else if (progress < 1 && lastVisible < flips.length - 1) {
+        var span = 1 / Math.max(1, flips.length - 1);
+        var local = (progress - lastVisible * span) / span;
+        var x = xOfBid(lastVisible) + (xOfBid(lastVisible + 1) - xOfBid(lastVisible)) * Math.max(0, Math.min(1, local));
+        ctx.lineTo(x, yOf(Number(flips[lastVisible].amount_lamports)));
+      }
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      for (var j = 0; j <= lastVisible; j += 1) {
+        ctx.beginPath();
+        ctx.fillStyle = 'hsl(' + flips[j].hue + ' 80% 58%)';
+        ctx.arc(xOf(j), yOf(Number(flips[j].amount_lamports)), j === lastVisible ? 6 : 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      var head = flips[index];
+      amountEl.textContent = head.amount_sol + ' SOL';
+      walletEl.replaceChildren();
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.style.setProperty('--h', String(head.hue));
+      chip.title = head.poster;
+      chip.textContent = head.short;
+      walletEl.appendChild(chip);
+      whenEl.textContent = head.when;
     }
 
     function tick(ts) {
@@ -345,20 +435,20 @@ export function replayHtml(options: {
       lastTs = ts;
       scrub.value = String(Math.round(progress * 1000));
       draw();
-      if (progress >= 1) { playing = false; lastTs = 0; return; }
+      if (progress >= 1) { setPlaying(false); return; }
       requestAnimationFrame(tick);
     }
 
     playBtn.addEventListener('click', function () {
+      if (playing) { setPlaying(false); return; }
       if (progress >= 1) progress = 0;
-      playing = true;
-      lastTs = 0;
+      setPlaying(true);
       requestAnimationFrame(tick);
     });
-    pauseBtn.addEventListener('click', function () { playing = false; lastTs = 0; });
+    modeBids.addEventListener('click', function () { setMode('bids'); });
+    modeTime.addEventListener('click', function () { setMode('time'); });
     scrub.addEventListener('input', function () {
-      playing = false;
-      lastTs = 0;
+      setPlaying(false);
       progress = Number(scrub.value) / 1000;
       draw();
     });

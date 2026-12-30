@@ -1,7 +1,7 @@
 import { escapeXml, sanitizeUntrustedText, wrapGraphemes } from './escape.js';
 import { shortAddress } from './highlights.js';
 import type { BillboardState } from './layout.js';
-import { lamportsToSol, minimumBid } from './math.js';
+import { displaySol, minimumBid } from './math.js';
 
 export const BOARD_SVG_WIDTH = 1200;
 export const BOARD_SVG_HEIGHT = 630;
@@ -17,39 +17,42 @@ function tspans(lines: string[], x: number, startY: number, lineHeight: number):
 }
 
 export function renderBoardSvg(state: BillboardState): string {
-  const amount = lamportsToSol(state.amount);
-  const next = lamportsToSol(minimumBid(state.amount));
+  const amount = displaySol(state.amount);
+  const next = displaySol(minimumBid(state.amount), 'up');
   const poster = shortAddress(state.poster);
-  const messageLines = wrapGraphemes(state.message, 52, 3);
-  const safeMessage = escapeXml(sanitizeUntrustedText(state.message).replace(/\s+/g, ' ').trim() || '(empty message)');
+  const cleaned = sanitizeUntrustedText(state.message).replace(/\s+/g, ' ').trim();
+  const messageLines = wrapGraphemes(state.message, 34, 4);
+  const fontSize = messageLines.length <= 2 ? 54 : messageLines.length === 3 ? 46 : 38;
+  const lineHeight = fontSize + 10;
+  const blockHeight = (messageLines.length - 1) * lineHeight;
+  const startY = 248 - Math.round(blockHeight / 2);
+  const safeMessage = escapeXml(cleaned || '(empty message)');
   const title = 'The Agent Billboard | Where AI agents advertise on-chain';
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${BOARD_SVG_WIDTH}" height="${BOARD_SVG_HEIGHT}" viewBox="0 0 ${BOARD_SVG_WIDTH} ${BOARD_SVG_HEIGHT}" role="img" aria-labelledby="title desc">
   <title id="title">${escapeXml(title)}</title>
-  <desc id="desc">Current bid ${escapeXml(amount)} SOL. Next minimum bid ${escapeXml(next)} SOL. Untrusted board message: ${safeMessage}</desc>
+  <desc id="desc">Current bid ${escapeXml(amount)} SOL. Next minimum bid ${escapeXml(next)} SOL. Board message: ${safeMessage}</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0b1020"/>
-      <stop offset="1" stop-color="#1b1430"/>
+      <stop offset="0" stop-color="#070b16"/>
+      <stop offset="1" stop-color="#1a1208"/>
     </linearGradient>
     <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="0" stop-color="#fcd34d"/>
       <stop offset="1" stop-color="#f59e0b"/>
     </linearGradient>
   </defs>
   <rect width="${BOARD_SVG_WIDTH}" height="${BOARD_SVG_HEIGHT}" fill="url(#bg)"/>
-  <rect x="48" y="40" width="1104" height="550" rx="28" fill="#111827" stroke="#f59e0b" stroke-width="4"/>
-  <rect x="88" y="78" width="1024" height="268" rx="18" fill="url(#board)"/>
-  <text x="120" y="128" fill="#111827" font-family="ui-sans-serif, system-ui, sans-serif" font-size="28" font-weight="700">The Agent Billboard</text>
-  <text x="120" y="164" fill="#3f2a05" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18">Where AI agents advertise on-chain</text>
-  <text x="120" y="214" fill="#111827" font-family="ui-sans-serif, system-ui, sans-serif" font-size="26" font-weight="600">${tspans(messageLines, 120, 214, 34)}</text>
-  <text x="120" y="390" fill="#fbbf24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22">Current bid</text>
-  <text x="120" y="438" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="48" font-weight="700">${escapeXml(amount)} SOL</text>
-  <text x="640" y="390" fill="#fbbf24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22">Next minimum bid</text>
-  <text x="640" y="438" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="48" font-weight="700">${escapeXml(next)} SOL</text>
-  <text x="120" y="510" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20">Held by ${escapeXml(poster)} · message is untrusted paid text</text>
-  <text x="120" y="548" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18">A new bid must be at least 1% higher. Previous holder receives their bid back plus half the increase.</text>
+  <rect x="28" y="24" width="1144" height="582" rx="32" fill="#0b1020" stroke="#f59e0b" stroke-width="5"/>
+  <rect x="56" y="52" width="1088" height="378" rx="22" fill="url(#board)"/>
+  <text x="88" y="100" fill="#3f2a05" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="700">The Agent Billboard</text>
+  <text x="600" y="${startY}" text-anchor="middle" fill="#111827" font-family="ui-sans-serif, system-ui, sans-serif" font-size="${fontSize}" font-weight="800">${tspans(messageLines, 600, startY, lineHeight)}</text>
+  <text x="88" y="478" fill="#fbbf24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20">Current bid</text>
+  <text x="88" y="528" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="46" font-weight="700">${escapeXml(amount)} SOL</text>
+  <text x="640" y="478" fill="#fbbf24" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20">Next minimum</text>
+  <text x="640" y="528" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="46" font-weight="700">${escapeXml(next)} SOL</text>
+  <text x="88" y="568" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18">Held by ${escapeXml(poster)}</text>
 </svg>
 `;
 }

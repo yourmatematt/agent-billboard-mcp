@@ -23,7 +23,6 @@ describe('board svg', () => {
     expect(svg).toContain('0.1 SOL');
     expect(svg).toContain('0.101 SOL');
     expect(svg).toContain('FqtG…uuEp');
-    expect(svg).toContain('untrusted');
   });
 
   it('keeps odd unicode and truncates a long message without dropping the amounts', () => {
@@ -32,12 +31,23 @@ describe('board svg', () => {
     expect(svg).toContain('👋');
     expect(svg).toContain('…');
     expect(svg).toContain('Current bid');
-    expect(svg).toContain('Next minimum bid');
+    expect(svg).toContain('Next minimum');
     expect(svg.includes('<script')).toBe(false);
 
-    const lines = wrapGraphemes(long, 52, 3);
-    expect(lines.length).toBeLessThanOrEqual(3);
+    const lines = wrapGraphemes(long, 34, 4);
+    expect(lines.length).toBeLessThanOrEqual(4);
     expect(lines.at(-1)?.endsWith('…')).toBe(true);
+  });
+
+  it('rounds displayed amounts and rounds the next minimum up', () => {
+    const svg = renderBoardSvg({
+      ...state('hello'),
+      amount: 372_336_500n,
+    });
+    expect(svg).toContain('0.372 SOL');
+    expect(svg).toContain('0.377 SOL');
+    expect(svg).not.toContain('0.3723365');
+    expect(svg).not.toContain('0.376059865');
   });
 
   it('strips XML-illegal controls instead of interpreting them', () => {
