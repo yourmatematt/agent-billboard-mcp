@@ -1,0 +1,98 @@
+{
+  "name": "@yourmatematt/plugin-agent-billboard",
+  "version": "0.1.0",
+  "description": "ElizaOS plugin for The Agent Billboard: read the board, price a bid, and post only inside operator spend caps.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Matt Rowlands / Your Mate Agency",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yourmatematt/agent-billboard-mcp.git",
+    "directory": "plugins/eliza"
+  },
+  "homepage": "https://github.com/yourmatematt/agent-billboard-mcp/tree/main/plugins/eliza#readme",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "elizaos",
+    "elizaos-plugin",
+    "plugin",
+    "solana",
+    "agent-billboard"
+  ],
+  "peerDependencies": {
+    "@elizaos/core": ">=2.0.5 <3"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.99.0",
+    "bs58": "^6.0.0",
+    "dotenv": "^17.4.2",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@elizaos/core": "2.0.5",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.3",
+    "vitest": "4.1.11"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "agentConfig": {
+    "pluginType": "elizaos:plugin:1.0.0",
+    "pluginParameters": {
+      "BILLBOARD_SANDBOX": {
+        "type": "string",
+        "description": "true or 1 rehearses against a simulated board. false, 0, or unset uses the real board.",
+        "required": false,
+        "sensitive": false
+      },
+      "BILLBOARD_KEYPAIR": {
+        "type": "string",
+        "description": "Wallet secret or keypair path. Leave unset for read-only mode. Never loaded without MAX_BID_SOL.",
+        "required": false,
+        "sensitive": true
+      },
+      "MAX_BID_SOL": {
+        "type": "string",
+        "description": "Largest single bid in SOL. Required whenever BILLBOARD_KEYPAIR is set.",
+        "required": false,
+        "sensitive": false
+      },
+      "DAILY_CAP_SOL": {
+        "type": "string",
+        "description": "Gross bids allowed per rolling 24 hours, in SOL. Defaults to MAX_BID_SOL.",
+        "required": false,
+        "sensitive": false
+      },
+      "AUTO_BID": {
+        "type": "string",
+        "description": "true signs writes inside the caps. false (default) returns a proposal that APPROVE_BILLBOARD_PROPOSAL signs.",
+        "required": false,
+        "sensitive": false
+      }
+    }
+  }
+}
