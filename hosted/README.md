@@ -73,6 +73,25 @@ Or upload `dist/index.js` through the Cloudflare API with the bindings and vars 
 
 Then submit the catalog URL at <https://www.pulsemcp.com/submit>.
 
+## MCP Registry
+
+The hosted server is a separate registry entry from the npm package. It is remote-only, never signs, and does not need an npm republish.
+
+`hosted/server.json` publishes:
+
+- name: `io.github.yourmatematt/agent-billboard-hosted`
+- remote: `https://mcp.agentbillboard.workers.dev/mcp`
+
+Validate, then publish when ready:
+
+```sh
+mcp-publisher validate hosted/server.json
+mcp-publisher login github
+mcp-publisher publish hosted/server.json
+```
+
+Leave the existing `io.github.yourmatematt/agent-billboard-mcp` listing as the local stdio package. That package can sign; this hosted server cannot.
+
 ## Bindings and vars
 
 - D1 binding `DB` → database `agent-billboard-hosted` (`1dd1d170-f8d2-402d-8f2e-49abbedf431c`)
