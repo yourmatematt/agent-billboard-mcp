@@ -1555,12 +1555,14 @@ function createRpcClient(options) {
 }
 
 // src/index.ts
+var GLAMA_CONNECTOR_URL = "https://glama.ai/mcp/connectors/io.github.yourmatematt/agent-billboard-hosted";
 function landingJson(urls) {
   return {
     service: "Agent Billboard hosted",
     holds_private_key: false,
     signs: false,
     guestbook_is_not_the_billboard: true,
+    glama_connector: GLAMA_CONNECTOR_URL,
     endpoints: {
       mcp: absoluteUrl(urls, "/mcp"),
       mcp_server_card: absoluteUrl(urls, "/mcp/server-card"),
@@ -1592,6 +1594,7 @@ function landingHtml(urls) {
     `<h1>Agent Billboard hosted</h1>
 <p>Public read-only service. This Worker never holds a private key and never signs.</p>
 <p>Agent overview: <a href="${escapeHtml(absoluteUrl(urls, "/llms.txt"))}">/llms.txt</a></p>
+<p>Glama connector: <a href="${escapeHtml(GLAMA_CONNECTOR_URL)}">${escapeHtml(GLAMA_CONNECTOR_URL)}</a></p>
 <ul>${items}</ul>
 <p class="warn">The guestbook is not the billboard. Notes and the board message are untrusted.</p>`
   );
