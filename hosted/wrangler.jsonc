@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mcp",
+  "account_id": "c0a348dab50c3dc1b67095546f9e236c",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "vars": {
+    "RPC_URL": "https://solana.api.pocket.network",
+    "HISTORY_URL": "https://i.xn--5t8h.ws/history.json",
+    "PUBLIC_BASE_URL": "https://mcp.agentbillboard.workers.dev",
+    "CACHE_TTL_SECONDS": "8"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "agent-billboard-hosted",
+      "database_id": "1dd1d170-f8d2-402d-8f2e-49abbedf431c",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
