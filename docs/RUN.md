@@ -259,7 +259,7 @@ started and logged as stopped, and state is saved.
 One line per event, in local time:
 
 ```
-agent-billboard-mcp 0.5.0 run
+agent-billboard-mcp 0.5.1 run
   folder   /home/you/billboard-agent
   wallet   EeVfJihQwsG3mpkd4jLhhso36V8uAeWAxnMQxpBrMDvV
   mode     live (AUTO_BID=true): it bids by itself within your limits
