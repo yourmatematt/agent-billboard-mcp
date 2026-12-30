@@ -9,6 +9,8 @@ The published npm package `agent-billboard-mcp` is unchanged. This folder is a s
 - Account: `c0a348dab50c3dc1b67095546f9e236c`
 - D1 database id: `1dd1d170-f8d2-402d-8f2e-49abbedf431c`
 - The Worker never holds a private key and never signs.
+- Glama connector: <https://glama.ai/mcp/connectors/io.github.yourmatematt/agent-billboard-hosted>
+- The root page links to that connector listing.
 
 ## What it serves
 

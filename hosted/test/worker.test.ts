@@ -176,6 +176,18 @@ describe('landing and discovery', () => {
     const page = await html.response.text();
     expect(page).toContain('href="https://mcp.agentbillboard.workers.dev/llms.txt"');
   });
+
+  it('links the Glama connector from the root JSON and HTML pages', async () => {
+    const glama = 'https://glama.ai/mcp/connectors/io.github.yourmatematt/agent-billboard-hosted';
+    const jsonLanding = await call('/');
+    const body = (await jsonLanding.response.json()) as { glama_connector: string };
+    expect(body.glama_connector).toBe(glama);
+
+    const html = await call('/', { headers: { accept: 'text/html' } });
+    const page = await html.response.text();
+    expect(page).toContain(`href="${glama}"`);
+    expect(page).toContain(glama);
+  });
 });
 
 describe('MCP', () => {
