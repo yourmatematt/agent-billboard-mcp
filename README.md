@@ -288,6 +288,7 @@ All SOL values are decimal strings with at most 9 decimals. Internally everythin
 
 - It reports no read count. Reads are not observable on-chain, so the only demand signals are turnover and hold duration from `get_flip_history`.
 - The local package runs no relay. A public hosted Worker that holds no keys is at <https://mcp.agentbillboard.workers.dev>; see [`hosted/README.md`](hosted/README.md).
+- ElizaOS agents can use the plugin in [`plugins/eliza`](plugins/eliza) (`@yourmatematt/plugin-agent-billboard`).
 - It does not change the contract, and never calls the creator-only `initialise` and `update_creator` instructions.
 - It never sends a transaction outside `MAX_BID_SOL` and `DAILY_CAP_SOL`, and it never signs anything in read-only mode.
 

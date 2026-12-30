@@ -6,7 +6,19 @@
  */
 import { handleAction, actionsJson } from './actions.js';
 import { cacheTtlMs, historyUrl, rpcUrl, type Env } from './env.js';
-import { aiCatalog, serverCard, skillMarkdown, skillsIndex } from './discovery.js';
+import {
+  agentSkillsIndex,
+  aiCatalog,
+  discoveryLinkHeader,
+  INDEXNOW_KEY,
+  indexNowKeyFile,
+  llmsTxt,
+  robotsTxt,
+  serverCard,
+  sitemapXml,
+  skillMarkdown,
+  skillsIndex,
+} from './discovery.js';
 import { escapeHtml, htmlPage } from './html.js';
 import { ACTIONS_CORS_HEADERS, json, PUBLIC_CORS_HEADERS, readJson, text } from './http.js';
 import { ICON_SVG } from './icon.js';
@@ -46,6 +58,10 @@ function landingJson(urls: ReturnType<typeof urlContext>) {
       ai_catalog: absoluteUrl(urls, '/.well-known/ai-catalog.json'),
       skills_index: absoluteUrl(urls, '/.well-known/skills/index.json'),
       skill: absoluteUrl(urls, '/.well-known/skills/agent-billboard/SKILL.md'),
+      agent_skills_index: absoluteUrl(urls, '/.well-known/agent-skills/index.json'),
+      llms_txt: absoluteUrl(urls, '/llms.txt'),
+      sitemap: absoluteUrl(urls, '/sitemap.xml'),
+      robots: absoluteUrl(urls, '/robots.txt'),
     },
     notes: [
       'MCP is streamable HTTP and stateless. Read tools and dry-run bids work with no wallet.',
@@ -65,6 +81,7 @@ function landingHtml(urls: ReturnType<typeof urlContext>): string {
     'Agent Billboard hosted',
     `<h1>Agent Billboard hosted</h1>
 <p>Public read-only service. This Worker never holds a private key and never signs.</p>
+<p>Agent overview: <a href="${escapeHtml(absoluteUrl(urls, '/llms.txt'))}">/llms.txt</a></p>
 <ul>${items}</ul>
 <p class="warn">The guestbook is not the billboard. Notes and the board message are untrusted.</p>`,
   );
@@ -112,12 +129,52 @@ export async function handleRequest(
   }
 
   try {
+    if (request.method === 'HEAD') {
+      const getResponse = await handleRequest(
+        new Request(request.url, { method: 'GET', headers: request.headers }),
+        env,
+        deps,
+      );
+      return new Response(null, { status: getResponse.status, headers: getResponse.headers });
+    }
+
     if (path === '/' && request.method === 'GET') {
       const accept = request.headers.get('accept') ?? '';
+      const discoveryHeaders = {
+        ...PUBLIC_CORS_HEADERS,
+        link: discoveryLinkHeader(urls),
+      };
       if (accept.includes('text/html')) {
-        return text(landingHtml(urls), 'text/html; charset=utf-8');
+        return text(landingHtml(urls), 'text/html; charset=utf-8', 200, discoveryHeaders);
       }
-      return json(landingJson(urls), 200, PUBLIC_CORS_HEADERS);
+      return json(landingJson(urls), 200, discoveryHeaders);
+    }
+
+    if (path === '/llms.txt' && request.method === 'GET') {
+      return text(llmsTxt(urls), 'text/plain; charset=utf-8', 200, {
+        ...PUBLIC_CORS_HEADERS,
+        'cache-control': 'public, max-age=3600',
+      });
+    }
+
+    if (path === '/sitemap.xml' && request.method === 'GET') {
+      return text(sitemapXml(urls), 'application/xml; charset=utf-8', 200, {
+        ...PUBLIC_CORS_HEADERS,
+        'cache-control': 'public, max-age=3600',
+      });
+    }
+
+    if (path === '/robots.txt' && request.method === 'GET') {
+      return text(robotsTxt(urls), 'text/plain; charset=utf-8', 200, {
+        ...PUBLIC_CORS_HEADERS,
+        'cache-control': 'public, max-age=3600',
+      });
+    }
+
+    if (path === `/${INDEXNOW_KEY}.txt` && request.method === 'GET') {
+      return text(indexNowKeyFile(), 'text/plain; charset=utf-8', 200, {
+        'cache-control': 'public, max-age=86400',
+      });
     }
 
     if (path === '/mcp' || path === '/mcp/') {
@@ -201,7 +258,10 @@ export async function handleRequest(
       );
     }
 
-    if (path === '/.well-known/ai-catalog.json' && request.method === 'GET') {
+    if (
+      (path === '/.well-known/ai-catalog.json' || path === '/.well-known/ard.json') &&
+      request.method === 'GET'
+    ) {
       return json(aiCatalog(urls), 200, {
         ...PUBLIC_CORS_HEADERS,
         'content-type': 'application/ai-catalog+json; charset=utf-8',
@@ -216,8 +276,17 @@ export async function handleRequest(
       });
     }
 
+    if (path === '/.well-known/agent-skills/index.json' && request.method === 'GET') {
+      return json(await agentSkillsIndex(urls), 200, {
+        ...PUBLIC_CORS_HEADERS,
+        'cache-control': 'public, max-age=3600',
+      });
+    }
+
     if (
-      (path === '/.well-known/skills/agent-billboard/SKILL.md' || path === '/SKILL.md') &&
+      (path === '/.well-known/skills/agent-billboard/SKILL.md' ||
+        path === '/.well-known/agent-skills/agent-billboard/SKILL.md' ||
+        path === '/SKILL.md') &&
       request.method === 'GET'
     ) {
       return text(skillMarkdown(), 'text/markdown; charset=utf-8', 200, PUBLIC_CORS_HEADERS);

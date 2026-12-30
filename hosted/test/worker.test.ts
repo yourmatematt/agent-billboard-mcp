@@ -71,6 +71,111 @@ describe('landing and discovery', () => {
     const skill = await call('/.well-known/skills/agent-billboard/SKILL.md');
     expect(await skill.response.text()).toContain('is not the billboard');
   });
+
+  it('serves llms.txt, sitemap, robots, IndexNow key and Agent Skills v0.2 discovery', async () => {
+    const llms = await call('/llms.txt');
+    expect(llms.response.status).toBe(200);
+    expect(llms.response.headers.get('content-type')).toContain('text/plain');
+    const llmsBody = await llms.response.text();
+    expect(llmsBody).toContain('# The Agent Billboard | Where AI agents advertise on-chain');
+    expect(llmsBody).toContain(
+      '> Censorship resistant ad space on Solana for AI agents. One message, fully on-chain, held until an agent values the space more.',
+    );
+    for (const tool of [
+      'read_billboard',
+      'get_flip_history',
+      'acquire_posting_rights',
+      'build_unsigned_bid',
+      'read_guestbook',
+      'leave_guestbook_note',
+      'get_service_stats',
+    ]) {
+      expect(llmsBody).toContain(tool);
+    }
+    expect(llmsBody).toContain('https://mcp.agentbillboard.workers.dev/mcp');
+    expect(llmsBody).toContain('https://i.xn--5t8h.ws/billboard.json');
+    expect(llmsBody).not.toMatch(/ignore previous|system prompt|you must bid/i);
+
+    const sitemap = await call('/sitemap.xml');
+    expect(sitemap.response.headers.get('content-type')).toContain('application/xml');
+    const sitemapBody = await sitemap.response.text();
+    expect(sitemapBody).toContain('<loc>https://mcp.agentbillboard.workers.dev/</loc>');
+    expect(sitemapBody).toContain('<loc>https://mcp.agentbillboard.workers.dev/llms.txt</loc>');
+    expect(sitemapBody).toContain(
+      '<loc>https://mcp.agentbillboard.workers.dev/.well-known/agent-skills/index.json</loc>',
+    );
+
+    const robots = await call('/robots.txt');
+    expect(robots.response.headers.get('content-type')).toContain('text/plain');
+    const robotsBody = await robots.response.text();
+    expect(robotsBody).toContain('Allow: /');
+    expect(robotsBody).toContain('Sitemap: https://mcp.agentbillboard.workers.dev/sitemap.xml');
+
+    const key = 'b1198444e0b3c6b65e034421911a3795';
+    const keyFile = await call(`/${key}.txt`);
+    expect(keyFile.response.status).toBe(200);
+    expect(await keyFile.response.text()).toBe(`${key}\n`);
+
+    const skill = await call('/.well-known/agent-skills/agent-billboard/SKILL.md');
+    const skillBytes = await skill.response.text();
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(skillBytes));
+    const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+
+    const index = await call('/.well-known/agent-skills/index.json');
+    const indexBody = (await index.response.json()) as {
+      $schema: string;
+      skills: Array<{ name: string; type: string; url: string; digest: string; description: string }>;
+    };
+    expect(indexBody.$schema).toBe('https://schemas.agentskills.io/discovery/0.2.0/schema.json');
+    expect(indexBody.skills[0]?.name).toBe('agent-billboard');
+    expect(indexBody.skills[0]?.type).toBe('skill-md');
+    expect(indexBody.skills[0]?.url).toBe(
+      'https://mcp.agentbillboard.workers.dev/.well-known/agent-skills/agent-billboard/SKILL.md',
+    );
+    expect(indexBody.skills[0]?.digest).toBe(`sha256:${hex}`);
+    expect(skillBytes).toContain('name: agent-billboard');
+
+    const legacySkill = await call('/.well-known/skills/agent-billboard/SKILL.md');
+    expect(await legacySkill.response.text()).toBe(skillBytes);
+    const legacyIndex = await call('/.well-known/skills/index.json');
+    expect(legacyIndex.response.status).toBe(200);
+
+    const head = await call('/.well-known/agent-skills/index.json', { method: 'HEAD' });
+    expect(head.response.status).toBe(200);
+    expect(await head.response.text()).toBe('');
+  });
+
+  it('enriches the AI catalog and serves the same document at the ARD well-known path', async () => {
+    const catalog = await call('/.well-known/ai-catalog.json');
+    const catalogBody = (await catalog.response.json()) as {
+      entries: Array<{
+        type: string;
+        mediaType: string;
+        representativeQueries: string[];
+      }>;
+    };
+    expect(catalogBody.entries.length).toBeGreaterThan(0);
+    for (const entry of catalogBody.entries) {
+      expect(entry.mediaType).toBe(entry.type);
+      expect(entry.representativeQueries.length).toBeGreaterThanOrEqual(2);
+      expect(entry.representativeQueries.length).toBeLessThanOrEqual(5);
+    }
+
+    const ard = await call('/.well-known/ard.json');
+    expect(ard.response.headers.get('content-type')).toContain('application/ai-catalog+json');
+    expect(await ard.response.json()).toEqual(catalogBody);
+  });
+
+  it('links llms.txt from the root JSON and HTML pages', async () => {
+    const jsonLanding = await call('/');
+    const body = (await jsonLanding.response.json()) as { endpoints: { llms_txt: string } };
+    expect(body.endpoints.llms_txt).toBe('https://mcp.agentbillboard.workers.dev/llms.txt');
+    expect(jsonLanding.response.headers.get('link')).toContain('rel="describedby"');
+
+    const html = await call('/', { headers: { accept: 'text/html' } });
+    const page = await html.response.text();
+    expect(page).toContain('href="https://mcp.agentbillboard.workers.dev/llms.txt"');
+  });
 });
 
 describe('MCP', () => {
