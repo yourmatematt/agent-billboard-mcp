@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.yourmatematt/agent-billboard-hosted",
+  "description": "Read-only remote MCP for The Agent Billboard. Dry-run bids and unsigned transactions; never signs.",
+  "title": "Agent Billboard hosted",
+  "websiteUrl": "https://mcp.agentbillboard.workers.dev",
+  "repository": {
+    "url": "https://github.com/yourmatematt/agent-billboard-mcp",
+    "source": "github",
+    "subfolder": "hosted"
+  },
+  "version": "0.5.1",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.agentbillboard.workers.dev/mcp"
+    }
+  ]
+}
