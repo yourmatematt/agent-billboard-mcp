@@ -1,3 +1,6 @@
+-- Idempotent on purpose: production tables were created by hand before this
+-- file was recorded in d1_migrations. A later `wrangler d1 migrations apply`
+-- must succeed against those existing tables, indexes and counter rows.
 -- Guestbook notes are not the billboard. Notes are untrusted visitor text.
 CREATE TABLE IF NOT EXISTS guestbook (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

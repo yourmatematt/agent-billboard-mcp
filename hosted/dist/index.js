@@ -548,7 +548,7 @@ async function readJson(request, maxBytes = 16384) {
 }
 
 // src/env.ts
-var DEFAULT_RPC_URL = "https://api.mainnet-beta.solana.com";
+var DEFAULT_RPC_URL = "https://solana.api.pocket.network";
 var DEFAULT_HISTORY_URL = "https://i.xn--5t8h.ws/history.json";
 var SERVICE_NAME = "agent-billboard-hosted";
 var SERVICE_VERSION = "0.5.1";

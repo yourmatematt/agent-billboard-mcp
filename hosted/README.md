@@ -5,8 +5,9 @@ Public Cloudflare Worker for The Agent Billboard. It runs on Workers Free plus o
 The published npm package `agent-billboard-mcp` is unchanged. This folder is a separate hosted service.
 
 - Worker name: `mcp`
-- Intended public URL: `https://mcp.agentbillboard.workers.dev`
+- Public URL: `https://mcp.agentbillboard.workers.dev`
 - Account: `c0a348dab50c3dc1b67095546f9e236c`
+- D1 database id: `1dd1d170-f8d2-402d-8f2e-49abbedf431c`
 - The Worker never holds a private key and never signs.
 
 ## What it serves
@@ -42,28 +43,21 @@ npx wrangler dev --local
 
 ## Deploy (do this yourself; this change does not deploy)
 
-1. Create the D1 database once:
+1. The production D1 database is already `agent-billboard-hosted` (`1dd1d170-f8d2-402d-8f2e-49abbedf431c`). `wrangler.jsonc` points at that id.
 
-```sh
-cd hosted
-npx wrangler d1 create agent-billboard-hosted
-```
-
-2. Put the returned `database_id` into `wrangler.jsonc`.
-
-3. Apply the migration to the remote database:
+2. Apply the migration to the remote database. `0001_init.sql` uses `IF NOT EXISTS` and `INSERT OR IGNORE`, so this is safe if the tables were already created by hand:
 
 ```sh
 npx wrangler d1 migrations apply agent-billboard-hosted --remote
 ```
 
-4. Optional: set a rate-limit salt that is not the local default:
+3. Optional: set a rate-limit salt that is not the local default:
 
 ```sh
 npx wrangler secret put RATE_LIMIT_SALT
 ```
 
-5. Deploy the Worker named `mcp`:
+4. Deploy the Worker named `mcp`:
 
 ```sh
 npx wrangler deploy
@@ -71,7 +65,7 @@ npx wrangler deploy
 
 Or upload `dist/index.js` through the Cloudflare API with the bindings and vars in `wrangler.jsonc`.
 
-6. Confirm:
+5. Confirm:
 
 - `https://mcp.agentbillboard.workers.dev/`
 - `https://mcp.agentbillboard.workers.dev/mcp`
@@ -81,8 +75,8 @@ Then submit the catalog URL at <https://www.pulsemcp.com/submit>.
 
 ## Bindings and vars
 
-- D1 binding `DB` → database `agent-billboard-hosted`
-- `RPC_URL` default `https://api.mainnet-beta.solana.com`
+- D1 binding `DB` → database `agent-billboard-hosted` (`1dd1d170-f8d2-402d-8f2e-49abbedf431c`)
+- `RPC_URL` default `https://solana.api.pocket.network`
 - `HISTORY_URL` default `https://i.xn--5t8h.ws/history.json`
 - `PUBLIC_BASE_URL` default `https://mcp.agentbillboard.workers.dev`
 - `CACHE_TTL_SECONDS` default `8`
@@ -92,4 +86,4 @@ Then submit the catalog URL at <https://www.pulsemcp.com/submit>.
 
 Workers Free allows 10 ms CPU per request and 100,000 requests/day. This Worker avoids `@solana/web3.js` and the MCP SDK so a request stays small. The bundled module is about 58 KB uncompressed. D1 Free allows 100,000 row writes/day; guestbook writes, counters and hashed rate-limit rows all count. Raw IP addresses are not stored.
 
-Solana's public RPC (`https://api.mainnet-beta.solana.com`) can reject some provider IPs with HTTP 403. If that happens after deploy, set `RPC_URL` to another endpoint. History still comes from `HISTORY_URL`, so a board read is one `getAccountInfo` and an unsigned bid adds one `getLatestBlockhash`.
+Production uses `https://solana.api.pocket.network`. `https://api.mainnet-beta.solana.com` returned HTTP 403 from Cloudflare, and publicnode was rate limited. History still comes from `HISTORY_URL`, so a board read is one `getAccountInfo` and an unsigned bid adds one `getLatestBlockhash`.

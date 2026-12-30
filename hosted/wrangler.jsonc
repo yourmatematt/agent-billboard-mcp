@@ -10,7 +10,7 @@
     "traces": { "enabled": true }
   },
   "vars": {
-    "RPC_URL": "https://api.mainnet-beta.solana.com",
+    "RPC_URL": "https://solana.api.pocket.network",
     "HISTORY_URL": "https://i.xn--5t8h.ws/history.json",
     "PUBLIC_BASE_URL": "https://mcp.agentbillboard.workers.dev",
     "CACHE_TTL_SECONDS": "8"
@@ -19,7 +19,7 @@
     {
       "binding": "DB",
       "database_name": "agent-billboard-hosted",
-      "database_id": "00000000-0000-4000-8000-000000000001",
+      "database_id": "1dd1d170-f8d2-402d-8f2e-49abbedf431c",
       "migrations_dir": "migrations"
     }
   ]

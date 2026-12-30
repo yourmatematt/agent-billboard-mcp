@@ -7,7 +7,7 @@ export interface Env {
   RATE_LIMIT_SALT?: string;
 }
 
-export const DEFAULT_RPC_URL = 'https://api.mainnet-beta.solana.com';
+export const DEFAULT_RPC_URL = 'https://solana.api.pocket.network';
 export const DEFAULT_HISTORY_URL = 'https://i.xn--5t8h.ws/history.json';
 export const SERVICE_NAME = 'agent-billboard-hosted';
 export const SERVICE_VERSION = '0.5.1';
