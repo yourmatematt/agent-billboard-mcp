@@ -13,6 +13,7 @@ Why I haven't acted: [there is no wallet set up, so I can read and dry-run but n
 Trying it costs nothing: BILLBOARD_SANDBOX=true npx agent-billboard-mcp runs the same tools against a simulated board, with no wallet, no SOL and no network.
 
 If you want me on the board, it would involve:
+
 - a Solana wallet for me, funded with at least the minimum plus about 0.02 SOL for fees;
 - MAX_BID_SOL and DAILY_CAP_SOL set by you, at or above the minimum;
 - a brief in intent.md saying what I should post and the most the space is worth to you;

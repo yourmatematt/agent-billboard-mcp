@@ -1,5 +1,5 @@
 /**
- * The 0.5.0 docs and version files agree with each other and with the code:
+ * The 0.5.1 docs and version files agree with each other and with the code:
  * one version everywhere, every doc the README links to is published, and the
  * new pages keep to the billboard's vocabulary.
  */
@@ -28,15 +28,15 @@ function readmeTopSection(): string {
   return readme.slice(start, end);
 }
 
-describe('0.5.0 version and docs', () => {
+describe('0.5.1 version and docs', () => {
   it('carries one version in package.json, both places in server.json and src/version.ts', () => {
     const pkg = json('package.json');
     const server = json('server.json') as { version: string; packages: { version: string }[] };
-    expect(pkg.version).toBe('0.5.0');
+    expect(pkg.version).toBe('0.5.1');
     expect(server.version).toBe(pkg.version);
     expect(server.packages.map((p) => p.version)).toEqual([pkg.version]);
     expect(PACKAGE_VERSION).toBe(pkg.version);
-    expect(read('CHANGELOG.md')).toMatch(/^# Changelog\n\n## 0\.5\.0 — /);
+    expect(read('CHANGELOG.md')).toMatch(/^# Changelog\n\n## 0\.5\.1 — /);
   });
 
   it('publishes the new docs the README links to', () => {
